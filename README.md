@@ -1,0 +1,100 @@
+# SpyHunter 2 (Xbox), native PC port
+
+An unofficial Windows build of the original Xbox game (USA, title 4D57001B), made by static recompilation with
+[Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp). The game's own x86 code is translated to C++ and built as
+64-bit code; the Xbox kernel, Direct3D 8 and DirectSound are implemented natively. No game data is included: you need
+your own copy.
+
+## State
+
+Works: the start-up movies, menus, all 22 levels (each was loaded and driven for a few seconds), sound, saving and
+loading, autosave and the next mission after a win, the ending movie, Multiplayer Campaign, split-screen Spy Hunt, and
+the Extras. Missions run at 60 frames a second and the menus at 30, as the game asks for.
+
+Not tested: a mission played from start to end by hand (the tests end missions with a switch, see below), the weapons
+van, boss fights, weapons other than the machine guns, shields, off-road mode and the escape vehicle in play, a real
+second controller, and a PC with an NVIDIA or AMD graphics card.
+
+## Play
+
+1. Put your own copy of the USA Xbox game in the `assets` folder beside the exe: its disc image (.iso), or its extracted files.
+2. Run `SpyHunter2.exe`. In a release zip, the first start builds the game's code for your PC, which happens
+   once (25 seconds on a 16-thread PC).
+
+F10 opens the settings (display mode, render resolution, MSAA, anisotropic filtering, renderer, HDR, sound). They are
+kept in `settings.toml` and saves in `hdd`, both beside the exe. The game starts in borderless fullscreen.
+
+- **Widescreen** (on): missions fill the window's shape, up to 21:9, and show more at the sides. The on-screen display
+  keeps its shape. Menus, loading screens and movies stay 4:3.
+- **Skip intro video** (on): goes straight to the title screen.
+
+An Xbox, PlayStation or Switch controller works as on the console. The keyboard is always controller 1 too:
+
+| Keys | Xbox control | In the car |
+|---|---|---|
+| W A S D | Left stick | Steer |
+| Space | A | Accelerate |
+| R | Y | Brake, reverse |
+| E | B | Handbrake |
+| C | Right trigger | Front weapons |
+| Z | Left trigger | Turret weapon |
+| Q | X | Rear weapon |
+| 2 / 1 | Black / White | Shields / off-road mode |
+| Arrows | D-pad | Escape vehicle |
+| I J K L | Right stick | Accelerate, brake |
+| Enter / Backspace | START / BACK | Pause / camera view |
+
+`recomplauncher.json` describes the game to [RecompLauncher](https://recomplauncher.com). The same options work by hand:
+
+- `--game <path>`: the disc image (.iso) or the folder of its files, instead of the `assets` folder
+- `--data <folder>`: where settings, saves, logs, caches and the built code go, instead of beside the exe
+- `--prepare`: builds the game's code with no window, printing its progress, and exits
+
+`release.bat v0.1.0` packs a release zip. It holds no game data and no recompiled game code.
+
+## Build
+
+Needs Visual Studio 2022 with C++, Clang and CMake, or LLVM. Extract the disc image, then build:
+
+    python tools\xiso.py extract "<your image>.iso" assets
+    tools\build.bat
+
+The game is then `out\build\release\SpyHunter2.exe`, which reads it from `assets`. `tools\build.bat -j 8` limits the
+jobs. The first build takes several minutes, a change to `config\game.toml` about one.
+
+## What this game needed
+
+- `config/game.toml`: library functions the SDK's scan does not find in this image, completed by hand, and the
+  `[[hook]]` entries for the widescreen display. Do not generate it again.
+- `src/game/hooks.cpp`:
+  - the disc check at start-up, which wants a DVD drive;
+  - widescreen: the camera's shape, the cutscene bars, the flat drawing (on-screen display, crosshair, target markers,
+    the radar's arrows and the turning model), and the darkening behind the pause menu, which is drawn as two halves;
+  - the test switches below.
+- `sdk/runtime/gpu`, all three renderers: a rendered picture is smoothed when a pass shrinks it, now decided by area and
+  not by either side. The menus' 512x512 picture on the 640x480 screen was taken for one, which broke up the thin
+  letters of the credits.
+- `sdk/runtime/xdk/d3d8.cpp`: a request for command space gets the size it asks for (from the Jade Empire port).
+- `sdk` is the upstream commit named in `sdk/UPSTREAM_COMMIT` plus local changes, marked "local change" with the port
+  each came from.
+
+## Test tools
+
+- `tools/test.sh <name> <seconds,..> [script]` (Git Bash): builds, runs scripted input and saves frames to
+  `analysis/<name>.png`. `NOBUILD=1`, `SLOT=n` (runs beside others, with its own saves), `WINDOW=1` (the window as
+  shown), `SIZE=1280x720`, `RENDERER=d3d11|vulkan`, `SETTINGS=a=1,b=2`. Scripts are in `tools/scripts`.
+- `tools/levels.sh <seconds,..> <level> [level ...]`: loads levels by name, three at a time.
+- `tools/soundpeak.ps1`: how loud the running game is, as Windows measures it.
+- Environment variables: `SPY_LEVEL=<name>` starts that level in place of the chosen one, `SPY_WIN=<seconds>` wins each
+  mission after that long, `SPY_PAD2=<seconds>` adds a second scripted controller, `SPY_NO_INTRO=1` skips the movies.
+- Levels: `russia_mission_1` to `5`, `swamp_mission_1` `2` `3` `5` `6` `7`, `asia_mission_1` to `6`,
+  `swissalps_mission_1` `2` `4` `7`, `arctic`. `asia_mission_6`, `swamp_mission_6` `7` and `swissalps_mission_7` are
+  Spy Hunt arenas; started as a mission, `swamp_mission_6` runs out of time at once.
+
+## Credits
+
+[Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) by TGP482, in `sdk` under its MIT licence (`sdk/LICENSE`); the
+libraries it uses are listed in `sdk/THIRD_PARTY.txt`.
+
+This project is not affiliated with or endorsed by the game's developers or publishers. SpyHunter is a trademark of its
+owner.

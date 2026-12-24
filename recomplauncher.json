@@ -1,0 +1,229 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "SpyHunter 2 (Xbox) - Recompiled",
+  "repo": "jeremybris/SpyHunter2-Recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of the USA Xbox release: its disc image (.iso), or the extracted folder with default.xbe",
+      "help": "Made from your own disc. A full disc dump and a game-partition image (XISO) both work. The game is read from this copy when you play, so keep it where it is.",
+      "formats": [
+        { "type": "file", "extensions": ["iso"] },
+        { "type": "folder" }
+      ],
+      "check": { "xdvdfs": "default.xbe", "file": "default.xbe" }
+    }
+  ],
+  "start": {
+    "program": ["SpyHunter2.exe"],
+    "args": ["--game={input:game}"],
+    "env": { "WINEDLLOVERRIDES": "d3dcompiler_47=n,b" }
+  },
+  "prepare": {
+    "program": ["SpyHunter2.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Building the game's code for this PC",
+    "done": ["{data}/build/SpyHunter2_built.txt"]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/settings.toml" }]
+    }
+  ],
+  "looks": { "graphics_key": "renderer", "in": "main" },
+  "saves": ["{data}/hdd/E/UDATA", "{data}/hdd/E/TDATA"],
+  "folders": {
+    "saves": [{ "path": "{data}/hdd/E" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "textures": [{ "path": "{data}/textures" }],
+    "cache": [{ "path": "{data}/cache" }]
+  },
+  "exit_codes": {
+    "2": "This isn't the USA Xbox release of the game, or the copy has moved. Pick it again on the game's page."
+  },
+  "settings": [
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Display",
+      "help": "Missions fill the window's shape, up to 21:9, and show more at the sides. Menus and movies stay 4:3. Off is 4:3 throughout.",
+      "choices": [
+        { "label": "On", "set": { "widescreen": "true" } },
+        { "label": "Off", "set": { "widescreen": "false" } }
+      ],
+      "defaults": { "widescreen": "true" }
+    },
+    {
+      "id": "display_mode", "label": "Display Mode", "group": "Display",
+      "help": "A borderless window the size of the desktop, exclusive fullscreen, or a window.",
+      "choices": [
+        { "label": "Borderless", "set": { "display_mode": "'borderless'" } },
+        { "label": "Fullscreen", "set": { "display_mode": "'fullscreen'" } },
+        { "label": "Windowed", "set": { "display_mode": "'windowed'" } }
+      ],
+      "defaults": { "display_mode": "'borderless'" }
+    },
+    {
+      "id": "resolution", "label": "Resolution", "group": "Display",
+      "help": "The size of the window, or of the fullscreen mode. Pick one your screen can show.",
+      "choices": [
+        { "label": "Desktop", "set": { "width": "0", "height": "0" } },
+        { "label": "1280 x 720", "set": { "width": "1280", "height": "720" } },
+        { "label": "1920 x 1080", "set": { "width": "1920", "height": "1080" } },
+        { "label": "2560 x 1440", "set": { "width": "2560", "height": "1440" } },
+        { "label": "3840 x 2160", "set": { "width": "3840", "height": "2160" } }
+      ],
+      "defaults": { "width": "0", "height": "0" }
+    },
+    {
+      "id": "vsync", "label": "Vertical Sync", "group": "Display",
+      "help": "Waits for the screen's refresh, so the picture never tears.",
+      "choices": [
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "render_percent", "label": "Render Resolution", "group": "Graphics",
+      "help": "What the game is drawn at, in percent of the output's height. Lower is faster, above 100 is sharper.",
+      "slider": { "key": "render_percent", "min": 20, "max": 200, "step": 5, "format": "%.0f" },
+      "defaults": { "render_percent": "100" }
+    },
+    {
+      "id": "msaa", "label": "Anti-Aliasing", "group": "Graphics",
+      "help": "MSAA. Smooths the edges of objects.",
+      "choices": [
+        { "label": "Off", "set": { "msaa": "0" } },
+        { "label": "2x", "set": { "msaa": "2" } },
+        { "label": "4x", "set": { "msaa": "4" } },
+        { "label": "8x", "set": { "msaa": "8" } }
+      ],
+      "defaults": { "msaa": "0" }
+    },
+    {
+      "id": "anisotropic", "label": "Anisotropic Filtering", "group": "Graphics",
+      "help": "Keeps roads and walls sharp at shallow angles.",
+      "choices": [
+        { "label": "Off", "set": { "anisotropic_filtering": "0" } },
+        { "label": "2x", "set": { "anisotropic_filtering": "2" } },
+        { "label": "4x", "set": { "anisotropic_filtering": "4" } },
+        { "label": "8x", "set": { "anisotropic_filtering": "8" } },
+        { "label": "16x", "set": { "anisotropic_filtering": "16" } }
+      ],
+      "defaults": { "anisotropic_filtering": "0" }
+    },
+    {
+      "id": "hdr", "label": "HDR Output", "group": "HDR",
+      "help": "Used when HDR is turned on in Windows for the display.",
+      "choices": [
+        { "label": "On", "set": { "hdr_output": "true" } },
+        { "label": "Off", "set": { "hdr_output": "false" } }
+      ],
+      "defaults": { "hdr_output": "true" }
+    },
+    {
+      "id": "hdr_paper_white", "label": "Paper White", "group": "HDR",
+      "help": "How bright ordinary white is, in nits. Automatic takes it from Windows. The game's own menu has finer steps.",
+      "choices": [
+        { "label": "Automatic", "set": { "hdr_paper_white": "0" } },
+        { "label": "100", "set": { "hdr_paper_white": "100" } },
+        { "label": "150", "set": { "hdr_paper_white": "150" } },
+        { "label": "200", "set": { "hdr_paper_white": "200" } },
+        { "label": "250", "set": { "hdr_paper_white": "250" } },
+        { "label": "300", "set": { "hdr_paper_white": "300" } },
+        { "label": "400", "set": { "hdr_paper_white": "400" } },
+        { "label": "500", "set": { "hdr_paper_white": "500" } }
+      ],
+      "defaults": { "hdr_paper_white": "0", "hdr_output": "true" },
+      "when": { "hdr_output": "true" }
+    },
+    {
+      "id": "hdr_peak_brightness", "label": "Peak Brightness", "group": "HDR",
+      "help": "How bright the brightest highlights get, in nits. Automatic takes it from the display. The game's own menu has finer steps.",
+      "choices": [
+        { "label": "Automatic", "set": { "hdr_peak_brightness": "0" } },
+        { "label": "400", "set": { "hdr_peak_brightness": "400" } },
+        { "label": "600", "set": { "hdr_peak_brightness": "600" } },
+        { "label": "800", "set": { "hdr_peak_brightness": "800" } },
+        { "label": "1000", "set": { "hdr_peak_brightness": "1000" } },
+        { "label": "1500", "set": { "hdr_peak_brightness": "1500" } },
+        { "label": "2000", "set": { "hdr_peak_brightness": "2000" } },
+        { "label": "4000", "set": { "hdr_peak_brightness": "4000" } }
+      ],
+      "defaults": { "hdr_peak_brightness": "0", "hdr_output": "true" },
+      "when": { "hdr_output": "true" }
+    },
+    {
+      "id": "skip_intro", "label": "Skip Intro Video", "group": "General",
+      "help": "Leaves out the two logo videos when the game starts.",
+      "choices": [
+        { "label": "On", "set": { "skip_intro": "true" } },
+        { "label": "Off", "set": { "skip_intro": "false" } }
+      ],
+      "defaults": { "skip_intro": "true" }
+    },
+    {
+      "id": "pause_on_focus_loss", "label": "Pause On Focus Loss", "group": "General",
+      "help": "Stops the game and its sound while another window is in front.",
+      "choices": [
+        { "label": "On", "set": { "pause_on_focus_loss": "true" } },
+        { "label": "Off", "set": { "pause_on_focus_loss": "false" } }
+      ],
+      "defaults": { "pause_on_focus_loss": "true" }
+    },
+    {
+      "id": "audio_output", "label": "Audio Mode", "group": "General",
+      "help": "Automatic follows your sound device.",
+      "choices": [
+        { "label": "Automatic", "set": { "audio_output": "0" } },
+        { "label": "Mono", "set": { "audio_output": "3" } },
+        { "label": "Stereo", "set": { "audio_output": "1" } },
+        { "label": "Surround", "set": { "audio_output": "2" } }
+      ],
+      "defaults": { "audio_output": "0" }
+    },
+    {
+      "id": "colour_blind", "label": "Color Blind Mode", "group": "General",
+      "help": "Shifts the picture's colors for a color vision deficiency.",
+      "choices": [
+        { "label": "Off", "set": { "colour_blind": "0" } },
+        { "label": "Protanopia (red)", "set": { "colour_blind": "1" } },
+        { "label": "Deuteranopia (green)", "set": { "colour_blind": "2" } },
+        { "label": "Tritanopia (blue)", "set": { "colour_blind": "3" } }
+      ],
+      "defaults": { "colour_blind": "0" }
+    },
+    {
+      "id": "renderer", "label": "Renderer", "group": "Advanced",
+      "help": "What draws the picture. One that fails to start gives way to another. Automatic is DirectX 12 where it runs, and Vulkan on Linux.",
+      "choices": [
+        { "label": "Automatic", "set": { "renderer": "''" } },
+        { "label": "DirectX 12", "set": { "renderer": "'d3d12'" } },
+        { "label": "DirectX 11", "set": { "renderer": "'d3d11'" } },
+        { "label": "Vulkan", "set": { "renderer": "'vulkan'" } }
+      ],
+      "defaults": { "renderer": "''" }
+    },
+    {
+      "id": "custom_textures", "label": "Texture Replacement", "group": "Advanced",
+      "help": "Uses images from the textures folder's replacement folder instead of the game's.",
+      "choices": [
+        { "label": "On", "set": { "custom_textures": "true" } },
+        { "label": "Off", "set": { "custom_textures": "false" } }
+      ],
+      "defaults": { "custom_textures": "true" }
+    }
+  ],
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" },
+    { "id": "textures", "label": "Open Textures Folder", "help": "Replacement textures go in its replacement folder.", "open": "textures" },
+    { "id": "logs", "label": "Open Logs Folder", "help": "The log of the last run, to attach to a problem report.", "open": "logs" },
+    { "id": "clear_cache", "label": "Clear Shader Cache", "help": "Shaders are made again as you play.", "clear": "cache/shadercache" }
+  ]
+}
