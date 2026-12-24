@@ -21,8 +21,10 @@ second controller, and a PC with an NVIDIA or AMD graphics card.
 2. Run `SpyHunter2.exe`. In a release zip, the first start builds the game's code for your PC, which happens
    once (25 seconds on a 16-thread PC).
 
-F10 opens the settings (display mode, render resolution, MSAA, anisotropic filtering, renderer, HDR, sound). They are
-kept in `settings.toml` and saves in `hdd`, both beside the exe. The game starts in borderless fullscreen.
+The settings are in the game's own menu, under Options, Recomp: widescreen, resolution, display mode, image quality,
+HDR, renderer, monitor, sound output and more. Left and right change a row, and the change applies at once. F10 opens
+the same settings as a panel anywhere, in missions too, where the game's pause menu has no Options. They are kept in
+`settings.toml` and saves in `hdd`, both beside the exe. The game starts in borderless fullscreen.
 
 - **Widescreen** (on): missions fill the window's shape, up to 21:9, and show more at the sides. The on-screen display
   keeps its shape. Menus, loading screens and movies stay 4:3.
@@ -72,6 +74,7 @@ jobs. The first build takes several minutes, a change to `config\game.toml` abou
   - widescreen: the camera's shape, the cutscene bars, the flat drawing (on-screen display, crosshair, target markers,
     the radar's arrows and the turning model), and the darkening behind the pause menu, which is drawn as two halves;
   - the test switches below.
+- `src/game/recomp_menu.cpp`: the Recomp pages in Options, made with the game's own menu code.
 - `sdk/runtime/gpu`, all three renderers: a rendered picture is smoothed when a pass shrinks it, now decided by area and
   not by either side. The menus' 512x512 picture on the 640x480 screen was taken for one, which broke up the thin
   letters of the credits.
