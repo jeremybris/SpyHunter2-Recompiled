@@ -7,7 +7,7 @@
 #   -Slot n    run in out\sweep\n instead, beside other captures; -Renderer d3d11|d3d12|vulkan and -Size 1280x720 go with it
 #   -Set       more lines for the slot's settings.toml, with commas between: msaa=4,fps_cap=60
 #   -Window    picture the game window itself, with the Recomp Settings panel, which the frame capture leaves out
-#   -Intro     with the start-up movies, as skip_intro says
+#   -Intro     with the start-up movies (skip_intro = false, needs -Slot)
 #   -Keep      leave the game running at the end instead of closing it
 #   -Keys      window key presses as seconds:virtual-key pairs, e.g. 52:27 presses Esc at 52 s (27 = VK_ESCAPE,
 #              112 = VK_F1); they go to the game window only, for the Recomp menu
@@ -42,6 +42,7 @@ if ($Slot -ge 0) {   # a copy of its own (hard links to the build), so captures 
     $s = "display_mode = 'windowed'`nwidth = 960`nheight = 720`nrenderer = 'd3d12'`n"   # the tests' own, whatever the player has set
     $s = ($s -replace '(?m)^pause_on_focus_loss.*\r?\n', '') + "`npause_on_focus_loss = false`n" + ($Set -replace ',', "`n") + "`n"   # captures run in the background
     if ($env:DISPLAY_MODE) { $s = $s -replace "display_mode = '\w+'", "display_mode = '$env:DISPLAY_MODE'" }   # borderless: frame times as the player has them
+    if ($Intro) { $s += "skip_intro = false`n" }
     if ($Renderer) { $s = $s -replace "renderer = '\w+'", "renderer = '$Renderer'" }
     if ($Size) { $w, $h = $Size -split 'x'; $s = $s -replace 'width = \d+', "width = $w" -replace 'height = \d+', "height = $h" }
     [IO.File]::WriteAllText((Join-Path $out 'settings.toml'), $s)
@@ -55,7 +56,7 @@ $env:SPY_INPUT_SCRIPT = if ($Script) { (Resolve-Path $Script).Path } else { '' }
 $env:SPY_INPUT_T0 = [string][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()   # script times run on through the game's relaunches
 $env:XBE_CAPTURE_DIR = 'capture'
 Remove-Item $cap, (Join-Path $out 'logs'), (Join-Path $out 'CrashDumps') -Recurse -Force -ErrorAction SilentlyContinue
-$env:SPY_NO_INTRO = if ($Intro) { $null } else { '1' }   # straight to the title screen
+
 $p = Start-Process -FilePath $exe -ArgumentList '--game', ('"' + (Join-Path $root 'assets') + '"') -WorkingDirectory $out -PassThru
 $start = Get-Date
 $pending = @($Keys -split ',' | Where-Object { $_ } | ForEach-Object { $kv = $_ -split ':'; [pscustomobject]@{ T = [double]$kv[0]; K = [int]$kv[1] } } | Sort-Object T)

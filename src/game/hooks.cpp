@@ -23,15 +23,12 @@ X86_FUNC(sub_000118FD) { kernel::Return(ctx, 0, 0); }
 // ---- Intro movies --------------------------------------------------------------------------------------------------
 // The start-up state object (ecx) plays midway.bik, angel.bik and intro.bik in turn: +0x24 is the next one, 3 ends it.
 // 0x123020 starts the one that is due.
-bool g_spy_skip_intro = true;  // settings.toml: skip_intro, the two logos
+bool g_spy_skip_intro = true;  // settings.toml: skip_intro, all three. The story is also in Extras, Movie Player
 
 X86_EXTERN_FUNC(__imp__sub_00123020);
 X86_FUNC(sub_00123020) {
-    constexpr uint32_t kNext = 0x24, kStory = 2, kDone = 3;
-    static const bool no_story = std::getenv("SPY_NO_INTRO") != nullptr;  // tests go straight to the title screen
-    uint32_t next = ctx.ecx + kNext;
-    if (g_spy_skip_intro && kernel::R32(next) < kStory) kernel::W32(next, kStory);
-    if (no_story) kernel::W32(next, kDone);
+    constexpr uint32_t kNext = 0x24, kDone = 3;
+    if (g_spy_skip_intro) kernel::W32(ctx.ecx + kNext, kDone);
     __imp__sub_00123020(ctx, base);
 }
 

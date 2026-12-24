@@ -26,7 +26,8 @@ kept in `settings.toml` and saves in `hdd`, both beside the exe. The game starts
 
 - **Widescreen** (on): missions fill the window's shape, up to 21:9, and show more at the sides. The on-screen display
   keeps its shape. Menus, loading screens and movies stay 4:3.
-- **Skip intro video** (on): goes straight to the title screen.
+- **Skip intro video** (on): goes straight to the title screen, past the two logos and the story video. The story
+  video is also in the game's Extras, under Movie Player.
 
 An Xbox, PlayStation or Switch controller works as on the console. The keyboard is always controller 1 too:
 
@@ -86,7 +87,7 @@ jobs. The first build takes several minutes, a change to `config\game.toml` abou
 - `tools/levels.sh <seconds,..> <level> [level ...]`: loads levels by name, three at a time.
 - `tools/soundpeak.ps1`: how loud the running game is, as Windows measures it.
 - Environment variables: `SPY_LEVEL=<name>` starts that level in place of the chosen one, `SPY_WIN=<seconds>` wins each
-  mission after that long, `SPY_PAD2=<seconds>` adds a second scripted controller, `SPY_NO_INTRO=1` skips the movies.
+  mission after that long, `SPY_PAD2=<seconds>` adds a second scripted controller.
 - Levels: `russia_mission_1` to `5`, `swamp_mission_1` `2` `3` `5` `6` `7`, `asia_mission_1` to `6`,
   `swissalps_mission_1` `2` `4` `7`, `arctic`. `asia_mission_6`, `swamp_mission_6` `7` and `swissalps_mission_7` are
   Spy Hunt arenas; started as a mission, `swamp_mission_6` runs out of time at once.

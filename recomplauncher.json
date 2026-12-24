@@ -160,7 +160,7 @@
     },
     {
       "id": "skip_intro", "label": "Skip Intro Video", "group": "General",
-      "help": "Leaves out the two logo videos when the game starts.",
+      "help": "Leaves out the two logos and the story video when the game starts. The story video is also in Extras, Movie Player.",
       "choices": [
         { "label": "On", "set": { "skip_intro": "true" } },
         { "label": "Off", "set": { "skip_intro": "false" } }
