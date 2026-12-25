@@ -1,7 +1,13 @@
 #pragma once
 // A game's additions to the renderer: hooks at fixed points of the console path, the same on Direct3D 12, Direct3D 11
 // and Vulkan, none of which run without one
+#ifdef _WIN32
 #include <dxgiformat.h>
+
+typedef struct tagRECT RECT;  // as windows.h has it
+#else
+#include "gpu/win_types.h"
+#endif
 
 #include <cstddef>
 #include <cstdint>
@@ -16,8 +22,6 @@
 #include "gpu/state.h"
 #include "gpu/target.h"
 #include "gpu/texture.h"
-
-struct tagRECT;
 
 namespace gpu {
 
@@ -141,7 +145,7 @@ public:
     // a draw's constants, all filled in: the vertex registers as uploaded, then the rest; src_blend 1 without blending
     virtual void Constants(float (*/*vsc*/)[4], DrawConstants&, const TargetBase* /*rt*/, uint32_t /*src_blend*/) {}
     // a draw's viewport (x, y, width, height) and scissor, in pixels of the bound target
-    virtual void Viewport(const State&, const TargetBase&, float /*view*/[4], tagRECT& /*scissor*/) {}
+    virtual void Viewport(const State&, const TargetBase&, float /*view*/[4], RECT& /*scissor*/) {}
     // a draw is done
     virtual void Drawn(RenderContext&, const State&, const PixelKey&) {}
     // a target with range other than 1 is read, copied or presented

@@ -1,8 +1,12 @@
 // Hooks for default.xbe. A strong definition replaces the recompiled function at that address; [[hook]] entries of
 // config/game.toml call functions defined here from the middle of one.
+#ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <SDL3/SDL.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -46,9 +50,15 @@ constexpr float kNarrow = 4.0f / 3.0f, kWidest = 64.0f / 27.0f;
 
 // The window's own shape between 4:3 and 21:9, taken once a frame
 void SpyWindowAspect() {
+    int width = 0, height = 0;
+#ifdef _WIN32
     RECT r{};
-    if (!GetClientRect(static_cast<HWND>(app::Window()), &r) || r.bottom < 16 || r.right < 16) return;
-    g_window_aspect = std::clamp(float(r.right) / float(r.bottom), kNarrow, kWidest);
+    if (GetClientRect(static_cast<HWND>(app::Window()), &r)) width = r.right, height = r.bottom;
+#else
+    SDL_GetWindowSizeInPixels(static_cast<SDL_Window*>(app::Window()), &width, &height);
+#endif
+    if (width < 16 || height < 16) return;
+    g_window_aspect = std::clamp(float(width) / float(height), kNarrow, kWidest);
 }
 
 // any thread: the shape the frame is drawn for (game_info.cpp)

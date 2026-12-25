@@ -1,6 +1,6 @@
 # SpyHunter 2 (Xbox), native PC port
 
-An unofficial Windows build of the original Xbox game (USA, title 4D57001B), made by static recompilation with
+An unofficial Windows and Linux build of the original Xbox game (USA, title 4D57001B), made by static recompilation with
 [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp). The game's own x86 code is translated to C++ and built as
 64-bit code; the Xbox kernel, Direct3D 8 and DirectSound are implemented natively. No game data is included: you need
 your own copy.
@@ -14,6 +14,11 @@ the Extras. Missions run at 60 frames a second and the menus at 30, as the game 
 Not tested: a mission played from start to end by hand (the tests end missions with a switch, see below), the weapons
 van, boss fights, weapons other than the machine guns, shields, off-road mode and the escape vehicle in play, a real
 second controller, and a PC with an NVIDIA or AMD graphics card.
+
+The Linux build is new. It was run on one PC under WSL, with Vulkan drawn by the processor (llvmpipe) and a sound device
+that plays nothing, under X11 and briefly under Wayland: menus, the first mission, split-screen Spy Hunt, saving, the
+Recomp pages, the F10 panel and quitting. Not tested on Linux: a real graphics card and its speed, audible sound,
+controllers, HDR, and the other levels.
 
 ## Play
 
@@ -55,7 +60,19 @@ An Xbox, PlayStation or Switch controller works as on the console. The keyboard 
 - `--data <folder>`: where settings, saves, logs, caches and the built code go, instead of beside the exe
 - `--prepare`: builds the game's code with no window, printing its progress, and exits
 
-`release.bat v0.1.0` packs a release zip. It holds no game data and no recompiled game code.
+`release.bat v0.1.0` packs a Windows release zip and `tools/package-linux.sh v0.1.0` a Linux one. They hold no game data
+and no recompiled game code.
+
+### Linux
+
+1. Extract the archive into a folder you can write to: `tar -xf SpyHunter2-*-Linux-x64.tar.xz`
+2. Put your disc image (.iso) in the `assets` folder.
+3. Run `./SpyHunter2`. The first start builds the game's code, which happens once and takes a minute or two.
+
+Needs a 64-bit x86 Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36, SteamOS 3 and later), a graphics
+driver with Vulkan 1.3, and X11 or Wayland. The renderer is always Vulkan. If the archive has no `compiler/llvm` folder,
+the first start also needs Clang and LLD from your system (`sudo apt install clang lld`, `sudo dnf install clang lld` or
+`sudo pacman -S clang lld`). Settings and saves are the same files as on Windows, so `hdd` can be copied across.
 
 ## Build
 
@@ -66,6 +83,15 @@ Needs Visual Studio 2022 with C++, Clang and CMake, or LLVM. Extract the disc im
 
 The game is then `out\build\release\SpyHunter2.exe`, which reads it from `assets`. `tools\build.bat -j 8` limits the
 jobs. The first build takes several minutes, a change to `config\game.toml` about one.
+
+On Linux, with clang, lld, cmake 3.25 or newer, ninja, git, python3 and the packages SDL lists for its X11, Wayland and
+sound support ([Ubuntu, Fedora, Arch](https://github.com/libsdl-org/SDL/blob/main/docs/README-linux.md)):
+
+    python3 tools/xiso.py extract "<your image>.iso" assets
+    tools/build.sh
+
+The game is then `out/build/linux-release/SpyHunter2`. A release should be built on the oldest system it is to run on;
+`tools/package-linux.sh v0.1.0 --llvm /usr/lib/llvm-15` puts that LLVM's clang and lld in the archive.
 
 ## What this game needed
 

@@ -1,6 +1,8 @@
 #include "gpu/shader_builds.h"
 
+#ifdef _WIN32
 #include <d3dcompiler.h>
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -10,6 +12,7 @@
 
 #include "app/app.h"
 #include "core/log.h"
+#include "core/open_file.h"
 #include "gpu/shaders.h"
 
 using Microsoft::WRL::ComPtr;
@@ -92,26 +95,54 @@ constexpr uint32_t kRecordVersion = 0x53480001;
 constexpr uint32_t kMaxCode = 4 << 20;
 constexpr uintmax_t kMaxFile = 128 << 20;  // sources of older versions add up: start over
 
-}  // namespace
-
-ShaderBuilds::ShaderBuilds(Compiler compiler, const wchar_t* kind) : compiler_(compiler) {
+std::filesystem::path ExeName() {
+#ifdef _WIN32
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    file_ = app::CacheDir() / "shadercache" / (std::filesystem::path(exe).stem().wstring() + L"_" + kind + L".bin");
+    return std::filesystem::path(exe).stem();
+#else
     std::error_code ec;
-    std::filesystem::create_directories(file_.parent_path(), ec);
+    return std::filesystem::read_symlink("/proc/self/exe", ec).stem();
+#endif
+}
+
+// null when there is no memory for it
+ComPtr<ID3DBlob> MakeBlob(size_t bytes) {
+    ComPtr<ID3DBlob> blob;
+#ifdef _WIN32
+    if (FAILED(D3DCreateBlob(bytes, &blob))) return nullptr;
+#else
+    blob.Attach(new ID3DBlob(bytes));
+#endif
+    return blob;
+}
+
+}  // namespace
+
+std::filesystem::path ShaderCacheFile(const char* kind) {
+    std::filesystem::path name = ExeName();
+    name += std::string("_") + kind + ".bin";
+    std::filesystem::path dir = app::CacheDir() / "shadercache";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    return dir / name;
+}
+
+ShaderBuilds::ShaderBuilds(Compiler compiler, const char* kind) : compiler_(compiler) {
+    file_ = ShaderCacheFile(kind);
+    std::error_code ec;
     if (std::filesystem::file_size(file_, ec) > kMaxFile && !ec) std::filesystem::remove(file_, ec);
     Load();
 }
 
 void ShaderBuilds::Load() {
-    FILE* f = _wfopen(file_.c_str(), L"rb");
+    FILE* f = OpenFile(file_, "rb");
     if (!f) return;
     uintmax_t good = 0;
     Record r;
     while (std::fread(&r, sizeof(r), 1, f) == 1) {
         ComPtr<ID3DBlob> code;
-        if (r.version != kRecordVersion || !r.size || r.size > kMaxCode || FAILED(D3DCreateBlob(r.size, &code)) ||
+        if (r.version != kRecordVersion || !r.size || r.size > kMaxCode || !(code = MakeBlob(r.size)) ||
             std::fread(code->GetBufferPointer(), 1, r.size, f) != r.size ||
             Hash(code->GetBufferPointer(), r.size) != r.check)
             break;
@@ -132,7 +163,7 @@ void ShaderBuilds::Store(uint64_t hash, ID3DBlob* code) {
     std::memcpy(bytes.data(), &r, sizeof(r));
     std::memcpy(bytes.data() + sizeof(r), code->GetBufferPointer(), r.size);
     std::lock_guard lock(file_lock_);
-    FILE* f = _wfopen(file_.c_str(), L"ab");
+    FILE* f = OpenFile(file_, "ab");
     if (!f) return;
     std::setvbuf(f, nullptr, _IONBF, 0);  // in one write
     std::fwrite(bytes.data(), 1, bytes.size(), f);
@@ -147,6 +178,7 @@ bool ShaderBuilds::Wait(uint64_t a, uint64_t b, std::chrono::steady_clock::durat
     return done;
 }
 
+#ifdef _WIN32
 ComPtr<ID3DBlob> ShaderBuilds::CompileDxbc(const std::string& src, const std::string& entry,
                                            const std::string& profile, std::string& errors) {
     ComPtr<ID3DBlob> code;
@@ -157,6 +189,7 @@ ComPtr<ID3DBlob> ShaderBuilds::CompileDxbc(const std::string& src, const std::st
     if (err) errors = static_cast<const char*>(err->GetBufferPointer());
     return nullptr;
 }
+#endif
 
 uint64_t ShaderBuilds::Register(std::string src, const char* entry, const char* profile) {
     // one source can hold several entry points

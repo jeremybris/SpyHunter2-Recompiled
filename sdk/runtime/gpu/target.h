@@ -1,9 +1,9 @@
 #pragma once
-#include <dxgiformat.h>
-
 #include <cstdint>
 #include <unordered_set>
 #include <vector>
+
+#include "gpu/dxgi_format.h"
 
 namespace gpu {
 

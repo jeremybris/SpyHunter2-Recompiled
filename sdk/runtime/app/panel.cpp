@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -18,12 +19,19 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include "app/app.h"
 #include "audio/audio.h"
 #include "core/input.h"
 #include "gpu/backend.h"
 #include "gpu/backend_common.h"
+
+#ifndef _WIN32
+// the runtime hands Message its keys in Windows' terms (app.h)
+constexpr uint32_t WM_KEYDOWN = app::kMsgKeyDown, WM_SYSKEYDOWN = app::kMsgSysKeyDown, WM_SYSKEYUP = app::kMsgSysKeyUp;
+constexpr uintptr_t VK_ESCAPE = 0x1B, VK_F10 = 0x79;
+#endif
 
 namespace app::panel {
 
@@ -196,16 +204,21 @@ std::string MonitorText(const Monitor& m) {
 }
 
 // smallest first so Left steps down
-std::vector<Mode> ReadModes(const std::wstring& monitor) {
+std::vector<Mode> ReadModes(const std::string& monitor) {
     std::vector<Mode> modes;
+    auto add = [&](const Mode& m) {
+        auto same = [&](const Mode& o) { return SameMode(o, m); };
+        if (m.width >= 640 && std::none_of(modes.begin(), modes.end(), same)) modes.push_back(m);
+    };
+#ifdef _WIN32
+    std::wstring device(monitor.begin(), monitor.end());
     DEVMODEW dm{};
     dm.dmSize = sizeof(dm);
-    for (DWORD i = 0; EnumDisplaySettingsW(monitor.c_str(), i, &dm); i++) {
-        if (dm.dmBitsPerPel < 32 || dm.dmPelsWidth < 640) continue;
-        Mode m{dm.dmPelsWidth, dm.dmPelsHeight};
-        auto same = [&](const Mode& o) { return SameMode(o, m); };
-        if (std::none_of(modes.begin(), modes.end(), same)) modes.push_back(m);
-    }
+    for (DWORD i = 0; EnumDisplaySettingsW(device.c_str(), i, &dm); i++)
+        if (dm.dmBitsPerPel >= 32) add({dm.dmPelsWidth, dm.dmPelsHeight});
+#else
+    for (const Mode& m : DisplayModes(monitor)) add(m);
+#endif
     std::sort(modes.begin(), modes.end(), [](const Mode& a, const Mode& b) {
         return a.width != b.width ? a.width < b.width : a.height < b.height;
     });
@@ -215,7 +228,7 @@ std::vector<Mode> ReadModes(const std::wstring& monitor) {
 const std::vector<Mode>& Modes(const std::string& monitor) {
     static std::map<std::string, std::vector<Mode>> cache;
     auto [it, fresh] = cache.try_emplace(monitor);
-    if (fresh) it->second = ReadModes(std::wstring(monitor.begin(), monitor.end()));
+    if (fresh) it->second = ReadModes(monitor);
     return it->second;
 }
 
@@ -266,7 +279,13 @@ bool Offered(Renderer r) {
 }
 
 // Direct3D 11 always starts: the row has a choice when another renderer does too
-bool RendererChoice() { return Offered(Renderer::D3D12) || Offered(Renderer::Vulkan); }
+bool RendererChoice() {
+#ifdef _WIN32
+    return Offered(Renderer::D3D12) || Offered(Renderer::Vulkan);
+#else
+    return false;  // Linux has Vulkan alone
+#endif
+}
 
 // the setting's renderer in kRenderers, the one the game swaps to at its next frame
 int RendererIndex(const Settings& s) {
@@ -345,7 +364,12 @@ std::string RenderText(const Settings& s) {
 }
 
 std::string Text(RowId id, Settings& s) {
-    if (id == RowId::HdrOutput && !gpu::HdrOn()) return "OFF IN WINDOWS";
+    if (id == RowId::HdrOutput && !gpu::HdrOn())
+#ifdef _WIN32
+        return "OFF IN WINDOWS";
+#else
+        return "OFF IN SYSTEM";
+#endif
     if (bool* flag = ToggleFlag(s, id)) return *flag ? "ON" : "OFF";
     switch (id) {
         case RowId::RenderResolution: return RenderText(s);

@@ -9,6 +9,7 @@
 
 #include "audio/audio.h"
 #include "core/log.h"
+#include "core/open_file.h"
 #include "gpu/capture.h"
 #include "kernel/kernel.h"
 
@@ -84,7 +85,7 @@ Call ReadCall(const Record& r) {
 }
 
 bool WavFile::Open(const std::filesystem::path& file, bool surround) {
-    out_ = _wfopen(file.c_str(), L"wb");
+    out_ = OpenFile(file, "wb");
     channels_ = surround ? audio::kChannels : 2;
     frames_ = 0;
     if (out_) WriteHeader();
@@ -138,9 +139,9 @@ void Capture::Start(bool surround) {
     dir_ = gpu::CaptureFolder("sound_");
     std::error_code ec;
     std::filesystem::create_directories(dir_, ec);
-    file_ = _wfopen((dir_ / L"sound.capture").c_str(), L"wb");
-    calls_ = _wfopen((dir_ / L"calls.txt").c_str(), L"w");
-    if (!file_ || !calls_ || !wav_.Open(dir_ / L"mix.wav", surround)) {
+    file_ = OpenFile(dir_ / "sound.capture", "wb");
+    calls_ = OpenFile(dir_ / "calls.txt", "w");
+    if (!file_ || !calls_ || !wav_.Open(dir_ / "mix.wav", surround)) {
         LOGE("sound capture: %s cannot be written", dir_.string().c_str());
         CloseFile(file_);
         CloseFile(calls_);
@@ -221,7 +222,7 @@ void Capture::AddBlock(const float* mix, uint32_t frames) {
 CaptureReader::~CaptureReader() { CloseFile(file_); }
 
 bool CaptureReader::Open(const std::filesystem::path& file) {
-    file_ = _wfopen(file.c_str(), L"rb");
+    file_ = OpenFile(file, "rb");
     FileHead head = {};
     if (!file_ || std::fread(&head, sizeof(head), 1, file_) != 1) return false;
     surround_ = head.surround != 0;

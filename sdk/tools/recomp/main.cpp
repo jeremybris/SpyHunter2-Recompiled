@@ -56,8 +56,13 @@ static bool ParseExit(const toml::node* n, Hook::Exit& e) {
 //     "skip" is a stack slot the callee pops that holds no API argument
 static bool LoadConfig(const fs::path& path, Config& cfg, const fs::path& xdk_dir) {
     toml::table t;
+    std::ifstream file(path);  // as a path: a wide one opens on Windows, whatever its letters
+    if (!file) {
+        std::fprintf(stderr, "%s: cannot be opened\n", path.string().c_str());
+        return false;
+    }
     try {
-        t = toml::parse_file(path.wstring());
+        t = toml::parse(file, path.string());
     } catch (const toml::parse_error& e) {
         std::fprintf(stderr, "%s: %s\n", path.string().c_str(), std::string(e.description()).c_str());
         return false;

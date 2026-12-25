@@ -1,26 +1,28 @@
 #include "gpu/capture.h"
 
 #include <cstdarg>
+#include <ctime>
 #include <system_error>
 #include <utility>
 
 #include "app/app.h"
 #include "core/diag.h"
+#include "core/open_file.h"
 #include "gpu/state.h"
 #include "kernel/kernel.h"
-
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
 
 namespace gpu {
 
 std::filesystem::path CaptureFolder(const std::string& prefix) {
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    char stamp[32];
-    std::snprintf(stamp, sizeof(stamp), "%02u%02u%02u", t.wHour, t.wMinute, t.wSecond);
+    std::time_t now = std::time(nullptr);
+    std::tm t{};
+#ifdef _WIN32
+    localtime_s(&t, &now);
+#else
+    localtime_r(&now, &t);
+#endif
+    char stamp[48];
+    std::snprintf(stamp, sizeof(stamp), "%02d%02d%02d", t.tm_hour, t.tm_min, t.tm_sec);
     std::filesystem::path root = diag::CaptureDir();
     if (root.empty()) root = "captures";
     std::error_code ec;
@@ -31,7 +33,7 @@ void CallLog::Open(const std::filesystem::path& dir) {
     Close();
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    out_ = _wfopen((dir / "calls.txt").c_str(), L"w");
+    out_ = OpenFile(dir / "calls.txt", "w");
     calls_ = 0;
 }
 

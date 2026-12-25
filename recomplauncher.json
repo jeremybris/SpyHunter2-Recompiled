@@ -16,18 +16,19 @@
     }
   ],
   "start": {
-    "program": ["SpyHunter2.exe"],
+    "program": ["SpyHunter2.exe", "SpyHunter2"],
     "args": ["--game={input:game}"],
     "env": { "WINEDLLOVERRIDES": "d3dcompiler_47=n,b" }
   },
   "prepare": {
-    "program": ["SpyHunter2.exe"],
+    "program": ["SpyHunter2.exe", "SpyHunter2"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Building the game's code for this PC",
     "done": ["{data}/build/SpyHunter2_built.txt"]
   },
   "system": {
-    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } }
   },
   "config": [
     {
@@ -119,7 +120,7 @@
     },
     {
       "id": "hdr", "label": "HDR Output", "group": "HDR",
-      "help": "Used when HDR is turned on in Windows for the display.",
+      "help": "Used when HDR is turned on for the display in the system's settings.",
       "choices": [
         { "label": "On", "set": { "hdr_output": "true" } },
         { "label": "Off", "set": { "hdr_output": "false" } }
@@ -128,7 +129,7 @@
     },
     {
       "id": "hdr_paper_white", "label": "Paper White", "group": "HDR",
-      "help": "How bright ordinary white is, in nits. Automatic takes it from Windows. The game's own menu has finer steps.",
+      "help": "How bright ordinary white is, in nits. Automatic takes it from the system. The game's own menu has finer steps.",
       "choices": [
         { "label": "Automatic", "set": { "hdr_paper_white": "0" } },
         { "label": "100", "set": { "hdr_paper_white": "100" } },

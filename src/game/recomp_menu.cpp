@@ -12,8 +12,10 @@
 // steps them, so both always agree.
 //
 // The pause menu is code of its own, see the end of this file.
+#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -66,6 +68,11 @@ struct Page {
     const char* title = nullptr;  // null for the selected row's text
 };
 // Five rows at most: the game shows five, and nothing says that there are more
+#ifdef _WIN32
+constexpr const char* kAboutHdr = "Used when Windows has HDR turned on.";
+#else
+constexpr const char* kAboutHdr = "Used when the desktop has HDR turned on.";
+#endif
 const Page kPages[] = {
     {kToOptions,
      {{"Widescreen", "WIDESCREEN", 0, "Missions fill the window and show more at the sides."},
@@ -86,7 +93,7 @@ const Page kPages[] = {
       {"Color Blind Mode", "COLOUR BLIND MODE", 0, "Shifts colors that are hard to tell apart."},
       {"Texture Replacement", "TEXTURE REPLACEMENT", 0, "Uses your own textures, if there are any."}}},
     {2,
-     {{"HDR Output", "HDR OUTPUT", 0, "Used when Windows has HDR turned on."},
+     {{"HDR Output", "HDR OUTPUT", 0, kAboutHdr},
       {"Brightness", "HDR BRIGHTNESS", 0, "The display's own levels, or the two below."},
       {"Paper White", "PAPER WHITE", 0, "Brightness of ordinary white."},
       {"Peak Brightness", "PEAK BRIGHTNESS", 0, "Brightness of the strongest lights."}}},
@@ -111,7 +118,11 @@ uint32_t PageId(int index) {
 // as the window's close button does
 void Quit() {
     LOGR("recomp: quit game");
+#ifdef _WIN32
     PostMessageW(static_cast<HWND>(app::Window()), WM_CLOSE, 0, 0);
+#else
+    app::RequestClose();
+#endif
 }
 
 // a Recomp page's number in kPages, -1 for any other page
@@ -132,7 +143,7 @@ std::string Cased(const std::string& value) {
     return out;
 }
 
-// reading the panel's rows asks Windows for its monitors: read again twice a second, or when one was stepped.
+// reading the panel's rows asks the system for its monitors: read again twice a second, or when one was stepped.
 // All of this is on the game's thread
 struct Values {
     std::vector<app::panel::MenuRow> rows;
