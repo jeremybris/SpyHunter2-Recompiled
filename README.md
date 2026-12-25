@@ -5,6 +5,8 @@ An unofficial Windows and Linux build of the original Xbox game (USA, title 4D57
 64-bit code; the Xbox kernel, Direct3D 8 and DirectSound are implemented natively. No game data is included: you need
 your own copy.
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 ## State
 
 Works: the start-up movies, menus, all 22 levels (each was loaded and driven for a few seconds), sound, saving and
@@ -54,7 +56,9 @@ An Xbox, PlayStation or Switch controller works as on the console. The keyboard 
 | I J K L | Right stick | Accelerate, brake |
 | Enter / Backspace | START / BACK | Pause / camera view |
 
-`recomplauncher.json` describes the game to [RecompLauncher](https://recomplauncher.com). The same options work by hand:
+`recomplauncher.json`, at the top of each release, lets [RecompLauncher](https://recomplauncher.com) set the game up:
+pick your disc image or game folder, and the launcher builds the game's code from it, starts the game and shows its
+settings on the game's page. The options it uses work by hand too:
 
 - `--game <path>`: the disc image (.iso) or the folder of its files, instead of the `assets` folder
 - `--data <folder>`: where settings, saves, logs, caches and the built code go, instead of beside the exe

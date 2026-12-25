@@ -12,7 +12,8 @@
         { "type": "file", "extensions": ["iso"] },
         { "type": "folder" }
       ],
-      "check": { "xdvdfs": "default.xbe", "file": "default.xbe" }
+      "check": { "xdvdfs": "default.xbe", "file": "default.xbe" },
+      "dumps": [{ "name": "USA", "size": 7825162240, "crc32": "f8595a0d" }]
     }
   ],
   "start": {
@@ -28,7 +29,14 @@
   },
   "system": {
     "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
-    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } }
+    "linux": {
+      "glibc": "2.35",
+      "graphics": { "vulkan": "1.3" },
+      "minimum": {
+        "os": "64-bit x86 Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36, SteamOS 3 and later), and X11 or Wayland",
+        "gpu": "A graphics driver with Vulkan 1.3"
+      }
+    }
   },
   "config": [
     {
