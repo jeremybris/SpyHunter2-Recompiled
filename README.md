@@ -31,6 +31,8 @@ the same settings as a panel anywhere, in missions too, where the game's pause m
 - **Skip intro video** (on): goes straight to the title screen, past the two logos and the story video. The story
   video is also in the game's Extras, under Movie Player.
 
+To quit, press X (Q on the keyboard) in the main menu, or pick Quit Game in the pause menu. Both ask first.
+
 An Xbox, PlayStation or Switch controller works as on the console. The keyboard is always controller 1 too:
 
 | Keys | Xbox control | In the car |
@@ -74,7 +76,8 @@ jobs. The first build takes several minutes, a change to `config\game.toml` abou
   - widescreen: the camera's shape, the cutscene bars, the flat drawing (on-screen display, crosshair, target markers,
     the radar's arrows and the turning model), and the darkening behind the pause menu, which is drawn as two halves;
   - the test switches below.
-- `src/game/recomp_menu.cpp`: the Recomp pages in Options, made with the game's own menu code.
+- `src/game/recomp_menu.cpp`: the Recomp pages in Options and Quit Game in the main menu and the pause menu, made with
+  the game's own menu code.
 - `sdk/runtime/gpu`, all three renderers: a rendered picture is smoothed when a pass shrinks it, now decided by area and
   not by either side. The menus' 512x512 picture on the 640x480 screen was taken for one, which broke up the thin
   letters of the credits.

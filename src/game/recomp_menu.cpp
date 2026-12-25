@@ -1,4 +1,5 @@
-// The port's settings in the game's own menus: "Recomp" in Options. Left and right change a row, A steps it on.
+// What the port adds to the game's own menus: "Recomp" in Options with its settings (left and right change a row, A
+// steps it on), and "Quit Game" in the main menu (the X button) and in the pause menu (a row), which asks first.
 //
 // The front end builds its pages in 0x126B10 into a list; one goes to another by number. A page (0x123E30 makes it)
 // has rows (0x38 bytes: texts and which of them is shown, what A calls, the page A opens) and for each row the title
@@ -9,6 +10,11 @@
 // Every text in a page is a name the game looks up in its language file (0x7D330). Recomp's names begin with "Recomp_"
 // and get their text here, a row's with its value. Label and value are those of the F10 panel, which is also what
 // steps them, so both always agree.
+//
+// The pause menu is code of its own, see the end of this file.
+#define NOMINMAX
+#include <windows.h>
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -32,6 +38,8 @@ constexpr uint32_t kFrontEnd = 0x36EA40, kFrontEndMenu = 0xB0, kFrontEndCamera =
 constexpr uint32_t kAlloc = 0xB1EE0, kGrowList = 0x35D30, kMakePage = 0x123E30, kMakeTexts = 0x1224A0;
 constexpr uint32_t kSetDetails = 0x1237C0, kMoveCamera = 0x128DD0;
 constexpr uint32_t kMenuLines = 0x1A8, kMenuFirst = 0x1EC, kRowsShown = 5;  // what shows the rows: lines, first row
+constexpr uint32_t kMenuPage = 0x1D4;                                       // and the page they are of
+constexpr uint32_t kButtonX = 10;                                           // the game's number for it
 constexpr uint32_t kLineSetText = 0x50;
 constexpr uint32_t kPageList = 0x60;  // of what 0x126B10 fills in: pages, how many, room for how many
 constexpr uint32_t kPageSize = 0x28, kPageRows = 0x14, kPageReady = 0x24;
@@ -40,23 +48,26 @@ constexpr uint32_t kTextSize = 0x40;  // a name in a row, a title or a descripti
 
 constexpr uint32_t kOptionsId = 7, kOptionsRows = 2, kOptionsMethods = 0x26D9F8, kMethods = 28;
 constexpr uint32_t kRecompId = 0x40;  // the first Recomp page; the game's own go up to 0x1A
-constexpr uint32_t kNoPage = 0xFFFFFFFF;
+constexpr uint32_t kMainMenuId = 5, kNoPage = 0xFFFFFFFF;
 constexpr uint32_t kCameraToOptions = 8;  // the move the game's pages under Options go back with
 constexpr uint32_t kReturnFalse = 0x131840, kReturnTrue = 0x131800;
 
+constexpr int kToOptions = -1, kToMainMenu = -2, kQuits = -3;  // for a page's number in kPages
+constexpr int kQuitPage = 5;
 struct Row {
     const char* text;
     const char* setting;  // the panel's label, null for a row that opens a page
-    int page;             // the page it opens
+    int page;             // the page it opens, or kQuits
     const char* about;
 };
 struct Page {
-    int back;  // -1 for Options
+    int back;
     std::vector<Row> rows;
+    const char* title = nullptr;  // null for the selected row's text
 };
 // Five rows at most: the game shows five, and nothing says that there are more
 const Page kPages[] = {
-    {-1,
+    {kToOptions,
      {{"Widescreen", "WIDESCREEN", 0, "Missions fill the window and show more at the sides."},
       {"Resolution", "RESOLUTION", 0, "Size of the picture, or of the window."},
       {"Display Mode", "DISPLAY MODE", 0, "Fullscreen, borderless or in a window."},
@@ -83,10 +94,25 @@ const Page kPages[] = {
      {{"Skip Intro Video", "SKIP INTRO VIDEO", 0, "Goes straight to the title screen at the next start."},
       {"Audio Mode", "AUDIO MODE", 0, "Speakers the sound is mixed for."},
       {"Pause On Focus Loss", "PAUSE ON FOCUS LOSS", 0, "Pauses when another window is in front."}}},
+    {kToMainMenu,
+     {{"No", nullptr, kToMainMenu, "Back to the main menu."}, {"Yes", nullptr, kQuits, "Close the game."}},
+     "Quit Game?"},
 };
 constexpr const char* kAboutRecomp = "Widescreen, resolution and other settings of the PC version.";
 
 uint32_t g_methods = 0;  // the Recomp pages' method table
+
+uint32_t PageId(int index) {
+    if (index == kQuits) return kNoPage;
+    if (index == kToMainMenu) return kMainMenuId;
+    return index == kToOptions ? kOptionsId : kRecompId + uint32_t(index);
+}
+
+// as the window's close button does
+void Quit() {
+    LOGR("recomp: quit game");
+    PostMessageW(static_cast<HWND>(app::Window()), WM_CLOSE, 0, 0);
+}
 
 // a Recomp page's number in kPages, -1 for any other page
 int PageIndex(uint32_t page) {
@@ -134,6 +160,9 @@ std::string Value(const std::string& setting) {
 // Names: "Recomp_Menu" and "Recomp_About" are the row in Options, "Recomp_R12" row 2 of page 1, T its title and
 // D its description
 std::string TextOf(const std::string& name) {
+    if (name == "Recomp_Quit") return "Quit Game";
+    if (name == "Recomp_QuitX") return "X  Quit Game";
+    if (name == "Recomp_QuitAsk") return "Quit the game? Progress in this mission will be lost.";
     if (name == "Recomp_Menu") return "Recomp";
     if (name == "Recomp_About") return kAboutRecomp;
     if (name.size() != 10) return name;
@@ -141,6 +170,7 @@ std::string TextOf(const std::string& name) {
     if (page >= std::size(kPages) || at >= kPages[page].rows.size()) return name;
     const Row& row = kPages[page].rows[at];
     if (name[7] == 'D') return row.about;
+    if (name[7] == 'T' && kPages[page].title) return kPages[page].title;
     if (name[7] == 'T' || !row.setting) return row.text;
     return std::string(row.text) + ": " + Value(row.setting);
 }
@@ -177,6 +207,13 @@ void FillRow(X86Context& ctx, uint32_t page, size_t at, const std::string& name,
     W32(row + kRowCall, kReturnFalse);  // A: stay on this page
 }
 
+// makes a text (or a picture) show what has this name
+void ShowText(X86Context& ctx, uint32_t text, const std::string& name) {
+    constexpr uint32_t kSetText = 0x48, kShown = 0x0C;
+    CallMethod(ctx, text, R32(R32(text) + kSetText), {GuestName(0, name), 1});
+    W32(text + kShown, R32(text + kShown) | 1);
+}
+
 void MakeMethods() {
     if (g_methods) return;
     uint32_t methods = mem::AllocSystem(kMethods * 4);
@@ -193,13 +230,12 @@ void AddPage(X86Context& ctx, uint32_t menus, int index) {
     const Page& def = kPages[index];
     uint32_t rows = uint32_t(def.rows.size());
     uint32_t page = CallGuest(ctx, kAlloc, {kPageSize});
-    uint32_t back = def.back < 0 ? kOptionsId : kRecompId + uint32_t(def.back);
-    CallMethod(ctx, page, kMakePage, {rows, rows, back, kRecompId + uint32_t(index), 1});
+    CallMethod(ctx, page, kMakePage, {rows, rows, PageId(def.back), PageId(index), 1});
     W32(page, g_methods);
     W32(page + kPageReady, 1);
     for (size_t i = 0; i < def.rows.size(); i++) {
         const Row& row = def.rows[i];
-        FillRow(ctx, page, i, Name('R', index, i), row.setting ? kNoPage : kRecompId + uint32_t(row.page), row.setting);
+        FillRow(ctx, page, i, Name('R', index, i), row.setting ? kNoPage : PageId(row.page), row.setting);
         CallGuest(ctx, kSetDetails, {page, uint32_t(i), GuestName(0, Name('T', index, i)), 1, GuestName(1, Name('D', index, i))});
     }
     uint32_t list = menus + kPageList, counts = R32(list + 4), count = counts & 0xFFFF;
@@ -314,7 +350,9 @@ X86_FUNC(sub_00124E40) {
         return;
     }
     X86Context before = ctx;
-    StepRow(ctx, page, R32(ctx.esp + 4), 1);
+    uint32_t at = R32(ctx.esp + 4);
+    if (at < kPages[page].rows.size() && kPages[page].rows[at].page == kQuits) Quit();
+    else StepRow(ctx, page, at, 1);
     ctx = before;
     kernel::Return(ctx, 0, 1);
 }
@@ -328,7 +366,7 @@ X86_FUNC(sub_00124E00) {
         __imp__sub_00124E00(ctx, base);
         return;
     }
-    if (kPages[page].back < 0) {
+    if (kPages[page].back == kToOptions) {
         X86Context before = ctx;
         W32(self + kPageReady, R32(self + kPageReady) & ~0xFFu);  // 0x1252B0 sets it when the camera is there
         CallMethod(ctx, R32(R32(kFrontEnd) + kFrontEndCamera), kMoveCamera, {kCameraToOptions});
@@ -362,4 +400,131 @@ X86_FUNC(sub_00124D10) {
     StepRow(ctx, page, R32(ctx.esp + 4), 1);
     ctx = before;
     kernel::Return(ctx, 0, 1);
+}
+
+// The main menu's box shows five rows and has five, so Quit Game is a button there: X, named in the bar below between
+// Accept and Back.
+
+// 0x12CA00 (this: the bar; which buttons it names) is called when a page opens
+X86_EXTERN_FUNC(__imp__sub_0012CA00);
+X86_FUNC(sub_0012CA00) {
+    constexpr uint32_t kMiddleText = 0x3C;
+    uint32_t bar = ctx.ecx;
+    __imp__sub_0012CA00(ctx, base);
+    uint32_t menu = R32(R32(kFrontEnd) + kFrontEndMenu), page = menu ? R32(menu + kMenuPage) : 0;
+    if (!page || R32(page + 4) != kMainMenuId) return;
+    X86Context after = ctx;
+    ShowText(ctx, R32(bar + kMiddleText), "Recomp_QuitX");
+    ctx = after;
+}
+
+// 0x122660 (this: the main menu; the selected row), each frame
+X86_EXTERN_FUNC(__imp__sub_00122660);
+X86_FUNC(sub_00122660) {
+    constexpr uint32_t kTakesInput = 0x373E71, kCameraStill = 0x11FEB0, kPressed = 0x1CED0, kGoToPage = 0x120600;
+    constexpr uint32_t kFrontEndPad = 0x3C, kFrontEndLeaving = 0x34, kPageTakesInput = 0x58, kPageLeft = 0x28;
+    uint32_t page = ctx.ecx;
+    __imp__sub_00122660(ctx, base);
+    X86Context after = ctx;
+    uint32_t front = R32(kFrontEnd);
+    // what the menu itself asks for before it looks at a button (0x12A240)
+    if (CallMethod(ctx, R32(front + kFrontEndPad), kPressed, {kButtonX}) & 0xFF && R32(kTakesInput) & 0xFF &&
+        !(R32(front + kFrontEndLeaving) & 0xFF) && CallMethod(ctx, front, kCameraStill, {}) & 0xFF &&
+        CallMethod(ctx, page, R32(R32(page) + kPageTakesInput), {}) & 0xFF) {
+        CallMethod(ctx, page, R32(R32(page) + kPageLeft), {});
+        CallMethod(ctx, front, kGoToPage, {PageId(kQuitPage)});
+    }
+    ctx = after;
+}
+
+// The pause menu (0xD1B70 makes it) has pages too, by place in a list: how many rows, an array of them, the selected
+// one. Every page shows the same four row texts, Audio all of them. Resume, Restart and Exit are the rows of three
+// pages: the missions', Spy Hunt's and one for a mode that nothing was seen to start. Quit Game becomes their fourth,
+// and asks with the page that Exit asks with.
+namespace {
+
+constexpr uint32_t kPauseSelected = 0x0C, kPauseRows = 0x10, kPauseMenu = 0x18;
+constexpr uint32_t kPauseMenuFocus = 0x17C, kPauseMenuFourth = 0x1AC;
+constexpr uint32_t kPauseOpen = 0xD1780, kExitPage = 6, kExitQuestion = 0x20;
+constexpr uint32_t kQuitRow = 3;
+bool g_quitting = false;  // Exit's question is asked for Quit Game; on the game's thread
+
+// the constructor of a page with three rows (this: the page; rows, title, the pause menu)
+void MakePausePage(X86Context& ctx, uint8_t* base, void (*make)(X86Context&, uint8_t*)) {
+    uint32_t page = ctx.ecx, menu = R32(ctx.esp + 12);
+    W32(ctx.esp + 4, kQuitRow + 1);
+    make(ctx, base);
+    W32(R32(page + kPauseRows) + kQuitRow * 4, R32(menu + kPauseMenuFourth));
+}
+
+// shows the page (this)
+void ShowPausePage(X86Context& ctx, uint8_t* base, void (*show)(X86Context&, uint8_t*)) {
+    constexpr uint32_t kFlags = 0x24, kSkipped = 2, kShown = 0x0C;
+    uint32_t page = ctx.ecx;
+    show(ctx, base);
+    X86Context after = ctx;
+    uint32_t row = R32(R32(page + kPauseRows) + kQuitRow * 4);
+    CallMethod(ctx, row, R32(R32(row) + kLineSetText), {GuestName(0, "Recomp_Quit")});
+    W32(row + kFlags, R32(row + kFlags) & ~kSkipped);
+    W32(row + kShown, R32(row + kShown) | 1);
+    ctx = after;
+}
+
+}  // namespace
+
+X86_EXTERN_FUNC(__imp__sub_000CEB60);
+X86_FUNC(sub_000CEB60) { MakePausePage(ctx, base, __imp__sub_000CEB60); }
+X86_EXTERN_FUNC(__imp__sub_000D9200);
+X86_FUNC(sub_000D9200) { MakePausePage(ctx, base, __imp__sub_000D9200); }
+X86_EXTERN_FUNC(__imp__sub_000D9300);
+X86_FUNC(sub_000D9300) { MakePausePage(ctx, base, __imp__sub_000D9300); }
+
+X86_EXTERN_FUNC(__imp__sub_000CF270);
+X86_FUNC(sub_000CF270) { ShowPausePage(ctx, base, __imp__sub_000CF270); }
+X86_EXTERN_FUNC(__imp__sub_000D8E20);
+X86_FUNC(sub_000D8E20) { ShowPausePage(ctx, base, __imp__sub_000D8E20); }
+X86_EXTERN_FUNC(__imp__sub_000D8F50);
+X86_FUNC(sub_000D8F50) { ShowPausePage(ctx, base, __imp__sub_000D8F50); }
+
+// 0xD88E0 (this: one of the three pages): A
+X86_EXTERN_FUNC(__imp__sub_000D88E0);
+X86_FUNC(sub_000D88E0) {
+    uint32_t page = ctx.ecx, menu = R32(page + kPauseMenu);
+    if (R32(menu + kPauseMenuFocus) != kQuitRow) {
+        __imp__sub_000D88E0(ctx, base);
+        return;
+    }
+    X86Context before = ctx;
+    W32(page + kPauseSelected, kQuitRow);
+    g_quitting = true;
+    CallMethod(ctx, menu, kPauseOpen, {kExitPage});
+    ctx = before;
+    kernel::Return(ctx, 0, 0);
+}
+
+// Exit's question (this: its page; rows No and Yes): 0xCF690 shows it, 0xCEE00 is A, 0xCEDE0 hides it
+X86_EXTERN_FUNC(__imp__sub_000CF690);
+X86_FUNC(sub_000CF690) {
+    X86Context before = ctx;
+    uint32_t page = ctx.ecx;
+    if (g_quitting) W32(page + kPauseSelected, 0);
+    ShowText(ctx, R32(page + kExitQuestion), g_quitting ? "Recomp_QuitAsk" : "Exit_Confirm_Xbox");
+    ctx = before;
+    __imp__sub_000CF690(ctx, base);
+}
+
+X86_EXTERN_FUNC(__imp__sub_000CEE00);
+X86_FUNC(sub_000CEE00) {
+    if (!g_quitting || R32(R32(ctx.ecx + kPauseMenu) + kPauseMenuFocus) != 1) {
+        __imp__sub_000CEE00(ctx, base);
+        return;
+    }
+    Quit();
+    kernel::Return(ctx, 0, 0);
+}
+
+X86_EXTERN_FUNC(__imp__sub_000CEDE0);
+X86_FUNC(sub_000CEDE0) {
+    g_quitting = false;
+    __imp__sub_000CEDE0(ctx, base);
 }
