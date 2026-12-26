@@ -1,5 +1,6 @@
 // What the port adds to the game's own menus: "Recomp" in Options with its settings (left and right change a row, A
-// steps it on), and "Quit Game" in the main menu (the X button) and in the pause menu (a row), which asks first.
+// steps it on), "Cheat Codes" there with the game's cheats, and "Quit Game" in the main menu (the X button) and in the
+// pause menu (a row), which asks first.
 //
 // The front end builds its pages in 0x126B10 into a list; one goes to another by number. A page (0x123E30 makes it)
 // has rows (0x38 bytes: texts and which of them is shown, what A calls, the page A opens) and for each row the title
@@ -55,7 +56,7 @@ constexpr uint32_t kCameraToOptions = 8;  // the move the game's pages under Opt
 constexpr uint32_t kReturnFalse = 0x131840, kReturnTrue = 0x131800;
 
 constexpr int kToOptions = -1, kToMainMenu = -2, kQuits = -3;  // for a page's number in kPages
-constexpr int kQuitPage = 5;
+constexpr int kQuitPage = 5, kCheatPage = 6;
 struct Row {
     const char* text;
     const char* setting;  // the panel's label, null for a row that opens a page
@@ -104,8 +105,13 @@ const Page kPages[] = {
     {kToMainMenu,
      {{"No", nullptr, kToMainMenu, "Back to the main menu."}, {"Yes", nullptr, kQuits, "Close the game."}},
      "Quit Game?"},
+    {kToOptions,
+     {{"Invincibility", "INVINCIBILITY", 0, "Your vehicle takes no damage."},
+      {"Infinite Ammo", "INFINITE AMMO", 0, "Weapons never run out."},
+      {"Unlock All", "UNLOCK ALL", 0, "Opens every mission, weapon and extra."}}},
 };
 constexpr const char* kAboutRecomp = "Widescreen, resolution and other settings of the PC version.";
+constexpr const char* kAboutCheats = "Turns the game's cheats on and off, without entering their codes.";
 
 uint32_t g_methods = 0;  // the Recomp pages' method table
 
@@ -168,14 +174,16 @@ std::string Value(const std::string& setting) {
     return "";
 }
 
-// Names: "Recomp_Menu" and "Recomp_About" are the row in Options, "Recomp_R12" row 2 of page 1, T its title and
-// D its description
+// Names: "Recomp_Menu" and "Recomp_About" are the row in Options, "Recomp_Cheats" and "Recomp_CheatsAbout" the one
+// after it, "Recomp_R12" row 2 of page 1, T its title and D its description
 std::string TextOf(const std::string& name) {
     if (name == "Recomp_Quit") return "Quit Game";
     if (name == "Recomp_QuitX") return "X  Quit Game";
     if (name == "Recomp_QuitAsk") return "Quit the game? Progress in this mission will be lost.";
     if (name == "Recomp_Menu") return "Recomp";
     if (name == "Recomp_About") return kAboutRecomp;
+    if (name == "Recomp_Cheats") return "Cheat Codes";
+    if (name == "Recomp_CheatsAbout") return kAboutCheats;
     if (name.size() != 10) return name;
     size_t page = size_t(name[8] - '0'), at = size_t(name[9] - '0');
     if (page >= std::size(kPages) || at >= kPages[page].rows.size()) return name;
@@ -260,8 +268,12 @@ void AddToOptions(X86Context& ctx, uint32_t menus) {
     for (uint32_t i = 0; i < count; i++) {
         uint32_t page = R32(R32(list) + i * 4);
         if (R32(page + 4) != kOptionsId) continue;
-        FillRow(ctx, page, kOptionsRows, "Recomp_Menu", kRecompId, false);
-        CallGuest(ctx, kSetDetails, {page, kOptionsRows, GuestName(0, "Recomp_Menu"), 1, GuestName(1, "Recomp_About")});
+        auto add = [&](uint32_t row, const char* name, const char* about, int opens) {
+            FillRow(ctx, page, row, name, PageId(opens), false);
+            CallGuest(ctx, kSetDetails, {page, row, GuestName(0, name), 1, GuestName(1, about)});
+        };
+        add(kOptionsRows, "Recomp_Menu", "Recomp_About", 0);
+        add(kOptionsRows + 1, "Recomp_Cheats", "Recomp_CheatsAbout", kCheatPage);
     }
 }
 
@@ -286,13 +298,13 @@ void StepRow(X86Context& ctx, int page, uint32_t at, int step) {
 
 }  // namespace
 
-// 0x123E30 (this: a page; rows, details, page to go back to, its number, texts in a description): room for Recomp in
-// Options
+// 0x123E30 (this: a page; rows, details, page to go back to, its number, texts in a description): room for Recomp
+// and Cheat Codes in Options
 X86_EXTERN_FUNC(__imp__sub_00123E30);
 X86_FUNC(sub_00123E30) {
     if (R32(ctx.esp + 16) == kOptionsId && R32(ctx.esp + 4) == kOptionsRows) {
-        W32(ctx.esp + 4, kOptionsRows + 1);
-        W32(ctx.esp + 8, kOptionsRows + 1);
+        W32(ctx.esp + 4, kOptionsRows + 2);
+        W32(ctx.esp + 8, kOptionsRows + 2);
     }
     __imp__sub_00123E30(ctx, base);
 }

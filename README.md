@@ -38,6 +38,17 @@ the same settings as a panel anywhere, in missions too, where the game's pause m
 - **Skip intro video** (on): goes straight to the title screen, past the two logos and the story video. The story
   video is also in the game's Extras, under Movie Player.
 
+The game's three cheats are in Options too, under Cheat Codes, all off until you turn them on, and kept like the other
+settings. F10 has them as well, to switch them during a mission.
+
+- **Invincibility**: your vehicle takes no damage.
+- **Infinite Ammo**: weapons never run out.
+- **Unlock All**: opens every mission, weapon and extra. Your save keeps its own progress, which counts again when you
+  turn this off.
+
+The game's own codes still work, the first two in the pause menu and the third in the main menu, and turn the same
+settings on.
+
 To quit, press X (Q on the keyboard) in the main menu, or pick Quit Game in the pause menu. Both ask first.
 
 An Xbox, PlayStation or Switch controller works as on the console. The keyboard is always controller 1 too:
@@ -105,9 +116,10 @@ The game is then `out/build/linux-release/SpyHunter2`. A release should be built
   - the disc check at start-up, which wants a DVD drive;
   - widescreen: the camera's shape, the cutscene bars, the flat drawing (on-screen display, crosshair, target markers,
     the radar's arrows and the turning model), and the darkening behind the pause menu, which is drawn as two halves;
+  - the cheats: the settings are put into the flags that the game's own codes set;
   - the test switches below.
-- `src/game/recomp_menu.cpp`: the Recomp pages in Options and Quit Game in the main menu and the pause menu, made with
-  the game's own menu code.
+- `src/game/recomp_menu.cpp`: the Recomp and Cheat Codes pages in Options and Quit Game in the main menu and the pause
+  menu, made with the game's own menu code.
 - `sdk/runtime/gpu`, all three renderers: a rendered picture is smoothed when a pass shrinks it, now decided by area and
   not by either side. The menus' 512x512 picture on the 640x480 screen was taken for one, which broke up the thin
   letters of the credits.

@@ -195,6 +195,77 @@ X86_FUNC(sub_0014EFB0) {
     if (float k = Widen(); k > 1.0f) WF(x, 320.0f + (RF(x) - 320.0f) * k);
 }
 
+// ---- Cheats --------------------------------------------------------------------------------------------------------
+// The game has a code for each, which sets a bit of the level setup's flags: two are entered in the pause menu, the one
+// that unlocks in the main menu. What takes damage, ammunition and gadget time asks for the bit, and so does what says
+// whether a mission, a piece of equipment or an extra is unlocked; what a save has unlocked stays as it is. Nothing
+// clears a bit again until the game is closed.
+bool g_spy_invincible = false;     // settings.toml: cheat_invincibility
+bool g_spy_infinite_ammo = false;  // settings.toml: cheat_infinite_ammo
+bool g_spy_unlock_all = false;     // settings.toml: cheat_unlock_all
+
+constexpr uint32_t kLevelFlags = 0x280554, kUnlockAll = 0x800, kInvincible = 0x80000, kInfiniteAmmo = 0x100000;
+
+static void ApplyCheats() {
+    uint32_t was = kernel::R32(kLevelFlags), flags = was & ~(kUnlockAll | kInvincible | kInfiniteAmmo);
+    if (g_spy_unlock_all) flags |= kUnlockAll;
+    if (g_spy_invincible) flags |= kInvincible;
+    if (g_spy_infinite_ammo) flags |= kInfiniteAmmo;
+    if (flags != was) {
+        kernel::W32(kLevelFlags, flags);
+        LOGR("cheats: invincibility %s, infinite ammo %s, unlock all %s", g_spy_invincible ? "on" : "off",
+             g_spy_infinite_ammo ? "on" : "off", g_spy_unlock_all ? "on" : "off");
+    }
+}
+
+// 0x17AF0 (this: the mission), each frame of one, paused or not
+X86_EXTERN_FUNC(__imp__sub_00017AF0);
+X86_FUNC(sub_00017AF0) {
+    ApplyCheats();
+    __imp__sub_00017AF0(ctx, base);
+}
+
+// Is it unlocked? 0x804A0 (a name, such as Equip_MissileA), 0x817C0 (this: the progress; a mission's number) and
+// 0x818E0 (this: the progress; an extra's name)
+X86_EXTERN_FUNC(__imp__sub_000804A0);
+X86_FUNC(sub_000804A0) {
+    ApplyCheats();
+    __imp__sub_000804A0(ctx, base);
+}
+X86_EXTERN_FUNC(__imp__sub_000817C0);
+X86_FUNC(sub_000817C0) {
+    ApplyCheats();
+    __imp__sub_000817C0(ctx, base);
+}
+X86_EXTERN_FUNC(__imp__sub_000818E0);
+X86_FUNC(sub_000818E0) {
+    ApplyCheats();
+    __imp__sub_000818E0(ctx, base);
+}
+
+// What the codes call: they still work, and turn the setting on
+X86_EXTERN_FUNC(__imp__sub_000C4E70);
+X86_FUNC(sub_000C4E70) {
+    __imp__sub_000C4E70(ctx, base);
+    LOGR("cheats: invincibility's code entered");
+    g_spy_invincible = true;
+    app::Save();
+}
+X86_EXTERN_FUNC(__imp__sub_000C4EC0);
+X86_FUNC(sub_000C4EC0) {
+    __imp__sub_000C4EC0(ctx, base);
+    LOGR("cheats: infinite ammo's code entered");
+    g_spy_infinite_ammo = true;
+    app::Save();
+}
+X86_EXTERN_FUNC(__imp__sub_001248F0);
+X86_FUNC(sub_001248F0) {
+    __imp__sub_001248F0(ctx, base);
+    LOGR("cheats: unlock all's code entered");
+    g_spy_unlock_all = true;
+    app::Save();
+}
+
 // ---- Tests: any mission --------------------------------------------------------------------------------------------
 // Every way into a mission ends in 0x122310(level, world), which copies both names into the level setup (+8 and +0x48
 // of 0x280550). SPY_LEVEL=swamp_mission_2 starts that one in place of the one picked; its world is m2_world. Arctic is
