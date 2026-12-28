@@ -53,6 +53,27 @@ bool Runs(const std::string& sha) {
     return false;
 }
 
+// extract-xiso turns one jump of the XDK's disc check (7D, jge) into EB, jmp, in each xbe it writes to an image or a
+// folder, unless told not to. The game is otherwise the same: with the jump put back the xbe is the one on the disc, and
+// what is built from it is too. False when the xbe has no such jump, or is not a release this executable runs without it.
+bool UndoDiscPatch(std::vector<uint8_t>& xbe, std::string& sha) {
+    static constexpr uint8_t kPatched[] = {0xE8, 0xCA, 0xFD, 0xFF, 0xFF, 0x85, 0xC0, 0xEB};
+    std::vector<uint8_t> original = xbe;
+    bool found = false;
+    for (auto at = original.begin();; at += std::size(kPatched)) {
+        at = std::search(at, original.end(), std::begin(kPatched), std::end(kPatched));
+        if (at == original.end()) break;
+        at[std::size(kPatched) - 1] = 0x7D;
+        found = true;
+    }
+    if (!found) return false;
+    std::string original_sha = Sha1(original);
+    if (!Runs(original_sha)) return false;
+    xbe = std::move(original);
+    sha = std::move(original_sha);
+    return true;
+}
+
 bool ReadHostFile(const fs::path& path, std::vector<uint8_t>& out) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return false;
@@ -63,6 +84,8 @@ bool ReadHostFile(const fs::path& path, std::vector<uint8_t>& out) {
 // what is wrong with the copy: a launcher's setup step prints it and asks for another, and a launcher that starts the
 // game shows its own message for the exit code; else the game shows it
 bool Refuse(const std::wstring& text) {
+    std::u8string utf8 = fs::path(text).u8string();
+    LOGR("Game: not started: %s", reinterpret_cast<const char*>(utf8.c_str()));
     if (Flag(L"--prepare")) Print(L"wrong-input game " + text);
 #ifdef _WIN32
     else if (!_wgetenv(L"RECOMPLAUNCHER")) MessageBoxW(nullptr, text.c_str(), kGame.short_title, MB_ICONERROR);
@@ -122,8 +145,10 @@ bool FindGame(GameFiles& game) {
     fs::path other_name;
     auto consider = [&](const fs::path& name, std::vector<uint8_t> xbe, std::unique_ptr<kernel::Disc> disc) {
         std::string sha = Sha1(xbe);
-        bool match = Runs(sha);
-        LOGR("Game: %s in %s, sha1 %s%s", IMAGE_XBE, name.string().c_str(), sha.c_str(), match ? "" : ", another release");
+        std::string found = sha;
+        bool patched = !Runs(sha) && UndoDiscPatch(xbe, sha), match = patched || Runs(sha);
+        LOGR("Game: %s in %s, sha1 %s%s", IMAGE_XBE, name.string().c_str(), found.c_str(),
+             patched ? ", patched by an image tool, used as on the disc" : match ? "" : ", another release");
         if (match) {
             game = {assets, std::move(xbe)};
             kernel::MountDisc(std::move(disc));
@@ -143,11 +168,11 @@ bool FindGame(GameFiles& game) {
         auto disc = std::make_unique<kernel::Disc>();
         std::string error;
         if (!disc->Open(iso, error)) {
-            LOGW("game: %s: %s", iso.string().c_str(), error.c_str());
+            LOGR("Game: %s: %s", iso.string().c_str(), error.c_str());
             continue;
         }
         if (!disc->Load(IMAGE_XBE, xbe)) {
-            LOGW("game: %s has no %s", iso.string().c_str(), IMAGE_XBE);
+            LOGR("Game: %s has no %s", iso.string().c_str(), IMAGE_XBE);
             continue;
         }
         if (consider(iso, std::move(xbe), std::move(disc))) return true;
